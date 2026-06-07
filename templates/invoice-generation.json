@@ -1,0 +1,84 @@
+{
+  "name": "Invoice Generation from Stripe Payment",
+  "nodes": [
+    {
+      "parameters": {
+        "events": ["payment_intent.succeeded"]
+      },
+      "id": "stripe-trigger",
+      "name": "Stripe Payment",
+      "type": "n8n-nodes-base.stripeTrigger",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "html": "<html><body><h1>Invoice</h1><p>Customer: {{ $json.data.object.customer_name }}</p><p>Amount: ${{ ($json.data.object.amount / 100).toFixed(2) }}</p><p>Date: {{ new Date().toLocaleDateString() }}</p></body></html>",
+        "options": {
+          "format": "A4",
+          "landscape": false
+        }
+      },
+      "id": "generate-pdf",
+      "name": "Generate PDF Invoice",
+      "type": "n8n-nodes-base.htmlToPdf",
+      "typeVersion": 1,
+      "position": [500, 300]
+    },
+    {
+      "parameters": {
+        "fromEmail": "billing@yourcompany.com",
+        "toEmail": "={{ $json.data.object.customer_email }}",
+        "subject": "Your Invoice from Your Company",
+        "text": "Thank you for your payment. Your invoice is attached.",
+        "attachments": [
+          {
+            "name": "={{ 'invoice-' + $json.data.object.id + '.pdf' }}",
+            "data": "={{ $binary.data }}"
+          }
+        ]
+      },
+      "id": "send-email",
+      "name": "Email Invoice",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2,
+      "position": [750, 300]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "value": "={{ $json.data.object.id }}",
+          "mode": "raw"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "invoice_id": "={{ $json.data.object.id }}",
+            "amount": "={{ ($json.data.object.amount / 100).toFixed(2) }}",
+            "customer": "={{ $json.data.object.customer_name }}",
+            "date": "={{ new Date().toISOString().split('T')[0] }}"
+          }
+        }
+      },
+      "id": "log-sheets",
+      "name": "Log to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [1000, 300]
+    }
+  ],
+  "connections": {
+    "Stripe Payment": {
+      "main": [[ { "node": "Generate PDF Invoice", "type": "main", "index": 0 } ]]
+    },
+    "Generate PDF Invoice": {
+      "main": [[ { "node": "Email Invoice", "type": "main", "index": 0 } ]]
+    },
+    "Email Invoice": {
+      "main": [[ { "node": "Log to Google Sheets", "type": "main", "index": 0 } ]]
+    }
+  },
+  "settings": {},
+  "staticData": null
+}

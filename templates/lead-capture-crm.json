@@ -1,0 +1,77 @@
+{
+  "name": "Lead Capture to CRM",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lead-capture",
+        "options": {}
+      },
+      "id": "webhook-trigger",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "properties": {
+          "email": "={{ $json.email }}",
+          "firstname": "={{ $json.firstname }}",
+          "lastname": "={{ $json.lastname }}",
+          "company": "={{ $json.company }}"
+        }
+      },
+      "id": "hubspot-create",
+      "name": "Create HubSpot Contact",
+      "type": "n8n-nodes-base.hubspot",
+      "typeVersion": 1,
+      "position": [500, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.email }}",
+              "operation": "isNotEmpty"
+            }
+          ]
+        }
+      },
+      "id": "filter-email",
+      "name": "Has Email?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [750, 300]
+    },
+    {
+      "parameters": {
+        "channel": "#leads",
+        "text": "=New lead: {{ $json.firstname }} {{ $json.lastname }} — {{ $json.company }}"
+      },
+      "id": "slack-notify",
+      "name": "Slack Notification",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 1,
+      "position": [1000, 300]
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {
+      "main": [[ { "node": "Create HubSpot Contact", "type": "main", "index": 0 } ]]
+    },
+    "Create HubSpot Contact": {
+      "main": [[ { "node": "Has Email?", "type": "main", "index": 0 } ]]
+    },
+    "Has Email?": {
+      "main": [
+        [ { "node": "Slack Notification", "type": "main", "index": 0 } ],
+        []
+      ]
+    }
+  },
+  "settings": {},
+  "staticData": null
+}
